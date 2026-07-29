@@ -27,15 +27,15 @@ def extract_video_metadata(container, video_stream):
         "height": video_stream.codec_context.height,
         "fps": float(video_stream.average_rate),
         "time_base": video_stream.time_base,
-        "duration_sec": float(
-            video_stream.duration * video_stream.time_base
+        "duration_sec": (
+            float(video_stream.duration * video_stream.time_base)
             if video_stream.duration
             else None
         ),
         "codec_name": video_stream.codec_context.name,
-        "total_frame_estimate": float(video_stream.average_rate)
-        * float(
-            video_stream.duration * video_stream.time_base
+        "total_frame_estimate": (
+            float(video_stream.average_rate)
+            * float(video_stream.duration * video_stream.time_base)
             if video_stream.duration
             else None
         ),
@@ -130,6 +130,15 @@ def clean_foreground_mask(fg_mask, kernel_size=5, iterations=2):
     closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel, iterations=iterations)
 
     return closed
+
+
+def resize_frame(frame_bgr, target_width):
+    h, w = frame_bgr.shape[:2]
+    scale = target_width / w
+    new_w = target_width
+    new_h = int(h * scale)
+    resized = cv2.resize(frame_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
+    return resized, scale
 
 
 # Alur Lengkap Sampai Tahap Ini
