@@ -5,7 +5,7 @@ build/
 dist/
 wheels/
 *.egg-info
-app/video/*
+# app/video/*
 app/source/R4_IN_SISTEM_PARKIR_20260619235158_20260620004317_2099602.mp4
 
 # Virtual environments
