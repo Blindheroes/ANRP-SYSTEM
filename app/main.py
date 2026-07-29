@@ -1,67 +1,78 @@
-# def main():
-#     print("Hello from anpr-system!")
-
-
-# if __name__ == "__main__":
-#     main()
+from datetime import datetime, timedelta
+from pathlib import Path
 
 import av
 import cv2
 import numpy as np
-from pathlib import Path
-from datetime import datetime, timedelta
 
-VIDEO_PATH= Path("app/source/R4_IN_SISTEM_PARKIR_20260619235158_20260620004317_2099602.mp4")
+VIDEO_PATH = Path(
+    "app/video/R4_IN_SISTEM_PARKIR_20260620004317_20260620010314_2770947.mp4"
+)
+
 
 def open_video_container(video_path):
     if not video_path.exists():
         raise FileNotFoundError(f"Video tidak ditemukan: {video_path}")
-    container=av.open(str(video_path))
+    container = av.open(str(video_path))
     return container
 
-container=open_video_container(VIDEO_PATH)
-video_stream=container.streams.video[0]
+
+container = open_video_container(VIDEO_PATH)
+video_stream = container.streams.video[0]
 
 
 def extract_video_metadata(container, video_stream):
-    metadata={
+    metadata = {
         "width": video_stream.codec_context.width,
         "height": video_stream.codec_context.height,
-        "fps":float(video_stream.average_rate) ,
-        "time_base":video_stream.time_base ,
-        "duration_sec":float(video_stream.duration * video_stream.time_base if video_stream.duration else None) ,
+        "fps": float(video_stream.average_rate),
+        "time_base": video_stream.time_base,
+        "duration_sec": float(
+            video_stream.duration * video_stream.time_base
+            if video_stream.duration
+            else None
+        ),
         "codec_name": video_stream.codec_context.name,
-        "total_frame_estimate":float(video_stream.average_rate) *  float(video_stream.duration * video_stream.time_base if video_stream.duration else None) ,
+        "total_frame_estimate": float(video_stream.average_rate)
+        * float(
+            video_stream.duration * video_stream.time_base
+            if video_stream.duration
+            else None
+        ),
         # "total_frame_estimate":video_stream.frames  ,
     }
     return metadata
 
-metadata= extract_video_metadata(container,video_stream)
+
+metadata = extract_video_metadata(container, video_stream)
 print(metadata)
 
+
 def parse_start_datetime_from_filename(filename):
-    parts=filename.stem.split("_")
-    start_str=parts[4]
+    parts = filename.stem.split("_")
+    start_str = parts[4]
     return datetime.strptime(start_str, "%Y%m%d%H%M%S")
 
-video_start_datetime=parse_start_datetime_from_filename(VIDEO_PATH)
+
+video_start_datetime = parse_start_datetime_from_filename(VIDEO_PATH)
 print(video_start_datetime)
 
-def sample_frames(container,video_stream, sample_interval_sec):
-    frame_interval=int(round(video_stream.average_rate * sample_interval_sec))
-    frame_counter=0
-    
+
+def sample_frames(container, video_stream, sample_interval_sec):
+    frame_interval = int(round(video_stream.average_rate * sample_interval_sec))
+    frame_counter = 0
+
     for frame in container.decode(video_stream):
-        if frame_counter % frame_interval ==0:
-            timestamp_sec= float(frame.pts * video_stream.time_base)
+        if frame_counter % frame_interval == 0:
+            timestamp_sec = float(frame.pts * video_stream.time_base)
             yield frame, timestamp_sec
-        frame_counter +=1
-        
+        frame_counter += 1
+
+
 # for frame, ts in   sample_frames(container, video_stream,0.5 ):
 #     img=frame.to_ndarray(format="bgr24")
-    
 
-            
+
 def create_roi_mask(frame_shape, roi_polygon):
     """
     frame_shape: (height, width) dari frame yang SUDAH di-resize
@@ -72,11 +83,14 @@ def create_roi_mask(frame_shape, roi_polygon):
     cv2.fillPoly(mask, points, 255)
     return mask
 
+
 def apply_roi_mask(frame_bgr, roi_mask):
     return cv2.bitwise_and(frame_bgr, frame_bgr, mask=roi_mask)
 
+
 # config: ANPR__ROI__GATE_POLYGON
 # contoh: [[100, 200], [500, 200], [520, 480], [80, 480]]
+
 
 def create_background_subtractor(history=500, var_threshold=16, detect_shadows=True):
     subtractor = cv2.createBackgroundSubtractorMOG2(
@@ -86,11 +100,13 @@ def create_background_subtractor(history=500, var_threshold=16, detect_shadows=T
     )
     return subtractor
 
+
 bg_subtractor = create_background_subtractor(
-    history=500,        # ANPR__MOG2__HISTORY
-    var_threshold=16,   # ANPR__MOG2__VAR_THRESHOLD
-    detect_shadows=True # ANPR__MOG2__DETECT_SHADOWS
+    history=500,  # ANPR__MOG2__HISTORY
+    var_threshold=16,  # ANPR__MOG2__VAR_THRESHOLD
+    detect_shadows=True,  # ANPR__MOG2__DETECT_SHADOWS
 )
+
 
 def get_foreground_mask(bg_subtractor, frame_bgr, roi_mask):
     fg_mask = bg_subtractor.apply(frame_bgr)
@@ -126,7 +142,9 @@ def process_video_motion_stage(video_path, roi_polygon, target_width=960):
     bg_subtractor = create_background_subtractor()
     roi_mask = None  # dibuat setelah tahu ukuran frame hasil resize
 
-    for frame, ts_sec in sample_frames(container, video_stream, sample_interval_sec=0.5):
+    for frame, ts_sec in sample_frames(
+        container, video_stream, sample_interval_sec=0.5
+    ):
         img = frame.to_ndarray(format="bgr24")
         resized_frame, scale_factor = resize_frame(img, target_width)
 
